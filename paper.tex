@@ -1,0 +1,120 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\geometry{margin=1in}
+\lstset{
+  basicstyle=\ttfamily\small,
+  columns=fullflexible,
+  frame=single,
+  breaklines=true
+}
+
+\title{Fem Defect Robustness Margin}
+\author{Vladimir Kulanov}
+\date{}
+
+\newtheorem{theorem}{Theorem}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We formalize a small robustness-margin result over the natural numbers. If a squared defect $h^2$ is bounded by an allowance $\delta$, and the gain-scaled allowance $k\delta$ fits within a margin $M$, then the gain-scaled defect $kh^2$ also fits within $M$. The Lean 4 proof consists of monotonicity of multiplication and transitivity of the natural-number order. The result is an arithmetic lemma; it does not, by itself, establish a finite element error estimate.
+\end{abstract}
+
+\section{Introduction \& Motivation}
+
+Finite element analyses commonly distinguish an estimated error or defect from a budget within which that defect must remain; see, for example, \cite{ciarlet1978,ernguermond2004}. When a nonnegative gain scales both the defect and its allowance, an order argument transfers a bound on the allowance to a bound on the scaled defect.
+
+The theorem studied here isolates that argument. Its value in a larger formal development is modularity: an application may establish the defect bound and the gain budget separately, then combine them without repeating the arithmetic proof. The name ``Fem Defect Robustness Margin'' describes this intended use, not an additional finite element assumption hidden in the theorem.
+
+\section{Mathematical Model \& Definitions}
+
+Let $h,k,\delta,M\in\mathbb{N}$. Interpret $h^2=h\cdot h$ as a squared defect, $\delta$ as its allowance, $k$ as a nonnegative gain, and $M$ as a robustness margin. The model assumes
+$$
+h^2\leq\delta
+\qquad\text{and}\qquad
+k\delta\leq M.
+$$
+Its desired conclusion is
+$$
+kh^2\leq M.
+$$
+
+All four quantities are natural numbers in the formal statement. In particular, the theorem makes no assertion that $h$ is a physical mesh diameter or that $h^2$ is a proven finite element discretization error. Such interpretations require separate definitions and estimates.
+
+\section{Main Theorem \& Proof Sketch}
+
+\begin{theorem}[Fem defect robustness margin]
+For all $h,k,\delta,M\in\mathbb{N}$,
+$$
+\bigl(h^2\leq\delta \ \land\ k\delta\leq M\bigr)
+\ \Longrightarrow\ kh^2\leq M.
+$$
+\end{theorem}
+
+\begin{proof}
+Because $k\in\mathbb{N}$, multiplication by $k$ preserves the order $h^2\leq\delta$. Hence $kh^2\leq k\delta$. Transitivity with $k\delta\leq M$ gives $kh^2\leq M$.
+\end{proof}
+
+No division, positivity assumption on $k$, or strict inequality is needed.
+
+\section{Formalization Architecture in Lean 4}
+
+The complete theorem can be placed in \texttt{Proof.lean} in a Lean 4 project with Mathlib available:
+
+\begin{lstlisting}[language={},caption={Proof.lean}]
+import Mathlib
+
+theorem fem_defect_robustness_margin
+    (h k delta margin : Nat)
+    (h_sq_le_delta : h * h <= delta)
+    (gain_budget : k * delta <= margin) :
+    k * (h * h) <= margin := by
+  have scaled_defect : k * (h * h) <= k * delta :=
+    Nat.mul_le_mul (Nat.le_refl k) h_sq_le_delta
+  exact Nat.le_trans scaled_defect gain_budget
+\end{lstlisting}
+
+In the source, \texttt{h\_sq\_le\_delta} supplies the defect bound and \texttt{gain\_budget} supplies the scaled budget. The intermediate proposition \texttt{scaled\_defect} applies \texttt{Nat.mul\_le\_mul} to $k\leq k$ and $h\cdot h\leq\delta$. Finally, \texttt{Nat.le\_trans} composes that proposition with the budget bound. The proof uses explicit natural-number order lemmas rather than automation. Lean 4 and its underlying approach to machine-checked proofs are described in \cite{demoura2015}.
+
+\section{Examples \& Limitations}
+
+For $h=2$, $k=3$, $\delta=5$, and $M=15$, the hypotheses are $4\leq5$ and $15\leq15$; the conclusion is $12\leq15$. If $k=0$, the conclusion is $0\leq M$, consistent with the same proof.
+
+The theorem is limited to the supplied hypotheses. It neither derives $h^2\leq\delta$ from a mesh or PDE nor determines a suitable gain or margin. Its use with real-valued mesh sizes, signed quantities, or analytic norms would require appropriately typed statements and proofs. Moreover, the natural-number product $h\cdot h$ is only a model of a squared defect; the theorem does not certify any convergence rate.
+
+\section{Verification \& Reproducibility}
+
+Save the listing as \texttt{Proof.lean} in a Lean 4 Lake project configured with a compatible Mathlib dependency and a build target that includes the file. From the project root, run
+\begin{lstlisting}[language={}]
+lake build
+\end{lstlisting}
+A successful build checks the theorem against the project's installed Lean and Mathlib versions. The displayed proof contains zero \texttt{sorry} declarations. No build execution is claimed here; reproducibility depends on the stated project configuration and dependencies.
+
+\begin{thebibliography}{9}
+
+\bibitem{ciarlet1978}
+P. G. Ciarlet,
+\emph{The Finite Element Method for Elliptic Problems},
+North-Holland, 1978.
+
+\bibitem{ernguermond2004}
+A. Ern and J.-L. Guermond,
+\emph{Theory and Practice of Finite Elements},
+Springer, 2004.
+
+\bibitem{demoura2015}
+L. de Moura, S. Kong, J. Avigad, F. van Doorn, and J. von Raumer,
+``The Lean Theorem Prover (System Description),''
+in \emph{Automated Deduction---CADE-25}, Lecture Notes in Computer Science,
+vol. 9195, pp. 378--388, Springer, 2015.
+
+\end{thebibliography}
+
+\end{document}
